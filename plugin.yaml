@@ -1,0 +1,12 @@
+name: tailscale_manager
+title: Tailscale Manager
+description: Install, configure, and manage Tailscale VPN connections. SSH into Tailscale hosts with saved credentials.
+version: 1.0.1
+author: "Community"
+tags:
+  - vpn
+  - network
+  - ssh
+settings_sections: []
+per_project_config: false
+per_agent_config: false

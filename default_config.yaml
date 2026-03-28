@@ -1,0 +1,8 @@
+# Default SSH username for connecting to Tailscale hosts.
+default_ssh_username: "root"
+
+# Default SSH password for connecting to Tailscale hosts.
+default_ssh_password: ""
+
+# Automatically install Tailscale and sshpass on first use.
+auto_install: true

@@ -1,0 +1,213 @@
+<html>
+<head>
+    <title>Tailscale Manager</title>
+    <script type="module" src="/usr/plugins/tailscale_manager/webui/tailscale-store.js?v=11"></script>
+    <style>
+        .ts-section { margin-bottom: 1.5rem; padding: 1rem; border-radius: 8px; background: var(--color-bg-secondary, rgba(255, 255, 255, 0.03)); }
+        .ts-section-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--color-text-primary, #e6edf3); display: flex; align-items: center; gap: 0.5rem; }
+        .ts-section-title .material-symbols-outlined { font-size: 1.2rem; opacity: 0.8; }
+        .ts-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 1rem; border: 1px solid var(--color-border, rgba(255, 255, 255, 0.1)); border-radius: 6px; background: var(--color-bg-tertiary, rgba(255, 255, 255, 0.06)); color: var(--color-text-primary, #e6edf3); font-size: 0.85rem; cursor: pointer; transition: all 0.15s ease; }
+        .ts-btn:hover:not(:disabled) { background: var(--color-accent, #89b4fa); color: var(--color-bg-primary, #0d1117); border-color: var(--color-accent, #89b4fa); }
+        .ts-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .ts-btn-primary { background: var(--color-accent, #89b4fa); color: var(--color-bg-primary, #0d1117); border-color: var(--color-accent, #89b4fa); }
+        .ts-btn-primary:hover:not(:disabled) { filter: brightness(1.15); }
+        .ts-status-badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 500; }
+        .ts-status-badge .dot { width: 8px; height: 8px; border-radius: 50%; }
+        .ts-badge-ok { background: rgba(63, 185, 80, 0.15); color: #3fb950; }
+        .ts-badge-ok .dot { background: #3fb950; }
+        .ts-badge-off { background: rgba(139, 148, 158, 0.15); color: #8b949e; }
+        .ts-badge-off .dot { background: #8b949e; }
+        .ts-badge-warn { background: rgba(210, 153, 34, 0.15); color: #d29922; }
+        .ts-badge-warn .dot { background: #d29922; }
+        .ts-auth-link { display: block; margin-top: 0.5rem; padding: 0.75rem 1rem; background: rgba(137, 180, 250, 0.08); border: 1px solid rgba(137, 180, 250, 0.2); border-radius: 6px; word-break: break-all; }
+        .ts-auth-link a { color: var(--color-accent, #89b4fa); text-decoration: none; font-size: 0.85rem; }
+        .ts-auth-link a:hover { text-decoration: underline; }
+        .ts-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .ts-table th { text-align: left; padding: 0.5rem 0.75rem; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-secondary, #8b949e); border-bottom: 1px solid var(--color-border, rgba(255, 255, 255, 0.1)); }
+        .ts-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--color-border, rgba(255, 255, 255, 0.05)); color: var(--color-text-primary, #e6edf3); vertical-align: middle; }
+        .ts-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
+        .ts-input-group { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+        .ts-input-row { display: flex; align-items: center; gap: 0.75rem; }
+        .ts-input-row label { min-width: 90px; font-size: 0.8rem; color: var(--color-text-secondary, #8b949e); }
+        .ts-input-row input[type="text"], .ts-input-row input[type="password"] { flex: 1; padding: 0.4rem 0.6rem; background: var(--color-bg-primary, #0d1117); border: 1px solid var(--color-border, rgba(255, 255, 255, 0.1)); border-radius: 4px; color: var(--color-text-primary, #e6edf3); font-size: 0.85rem; font-family: inherit; }
+        .ts-input-row input:focus { outline: none; border-color: var(--color-accent, #89b4fa); }
+        .ts-inline-input { width: 85px; padding: 0.35rem 0.5rem; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; color: #e6edf3; font-size: 0.8rem; transition: border-color 0.2s; }
+        .ts-inline-input:focus { outline: none; border-color: var(--color-accent, #89b4fa); background: rgba(0,0,0,0.5); }
+        .ts-output { margin-top: 0.75rem; padding: 0.75rem; background: var(--color-bg-primary, #0d1117); border: 1px solid var(--color-border, rgba(255, 255, 255, 0.1)); border-radius: 6px; font-family: monospace; font-size: 0.8rem; color: var(--color-text-primary, #e6edf3); white-space: pre-wrap; word-break: break-word; max-height: 250px; overflow-y: auto; }
+        .ts-row-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+        .ts-empty { text-align: center; padding: 1.5rem; color: var(--color-text-secondary, #8b949e); font-size: 0.85rem; }
+        .ts-spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ts-spin 0.6s linear infinite; }
+        @keyframes ts-spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div x-data>
+        <template x-if="$store.tailscaleStore">
+            <div x-init="$store.tailscaleStore.onOpen()" x-destroy="$store.tailscaleStore.cleanup()">
+
+                <!-- ═══ Setup & Connection Wizard ═══ -->
+                <div class="ts-section">
+                    <div class="ts-section-title" style="justify-content: space-between;">
+                        <div style="display:flex; align-items:center; gap:0.5rem;">
+                            <span class="material-symbols-outlined">power_settings_new</span>
+                            Status & Setup
+                        </div>
+                        <button class="ts-btn" @click="$store.tailscaleStore.refreshStatus()" :disabled="$store.tailscaleStore.loadingStatus" style="padding:0.2rem 0.5rem;">
+                            <span class="material-symbols-outlined" style="font-size:1rem">refresh</span>
+                        </button>
+                    </div>
+                    
+                    <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1rem;">
+                        <template x-if="$store.tailscaleStore.connected">
+                            <span class="ts-status-badge ts-badge-ok" style="font-size:0.9rem; padding:0.4rem 0.8rem;"><span class="dot"></span>Connected & Ready</span>
+                        </template>
+                        <template x-if="!$store.tailscaleStore.connected && $store.tailscaleStore.daemonRunning">
+                            <span class="ts-status-badge ts-badge-warn" style="font-size:0.9rem; padding:0.4rem 0.8rem;"><span class="dot"></span>Daemon running - Login required</span>
+                        </template>
+                        <template x-if="!$store.tailscaleStore.connected && !$store.tailscaleStore.daemonRunning && $store.tailscaleStore.installed">
+                            <span class="ts-status-badge ts-badge-warn" style="font-size:0.9rem; padding:0.4rem 0.8rem;"><span class="dot"></span>Installed - Daemon stopped</span>
+                        </template>
+                        <template x-if="!$store.tailscaleStore.installed">
+                            <span class="ts-status-badge ts-badge-off" style="font-size:0.9rem; padding:0.4rem 0.8rem;"><span class="dot"></span>Not installed</span>
+                        </template>
+                    </div>
+
+                    <div class="ts-row-actions">
+                        <template x-if="!$store.tailscaleStore.installed">
+                            <button class="ts-btn ts-btn-primary" @click="$store.tailscaleStore.installTailscale()" :disabled="$store.tailscaleStore.installing">
+                                <template x-if="$store.tailscaleStore.installing"><span class="ts-spinner"></span></template>
+                                <span class="material-symbols-outlined" style="font-size:1rem">download</span>
+                                <span x-text="$store.tailscaleStore.installing ? 'Installing...' : '1. Install Tailscale'"></span>
+                            </button>
+                        </template>
+
+                        <template x-if="$store.tailscaleStore.installed && !$store.tailscaleStore.daemonRunning">
+                            <button class="ts-btn ts-btn-primary" @click="$store.tailscaleStore.startDaemon()" :disabled="$store.tailscaleStore.starting">
+                                <template x-if="$store.tailscaleStore.starting"><span class="ts-spinner"></span></template>
+                                <span class="material-symbols-outlined" style="font-size:1rem">play_arrow</span>
+                                <span x-text="$store.tailscaleStore.starting ? 'Starting...' : '2. Start Daemon'"></span>
+                            </button>
+                        </template>
+
+                        <template x-if="$store.tailscaleStore.installed && $store.tailscaleStore.daemonRunning && !$store.tailscaleStore.connected">
+                            <button class="ts-btn ts-btn-primary" @click="$store.tailscaleStore.login()" :disabled="$store.tailscaleStore.loggingIn">
+                                <template x-if="$store.tailscaleStore.loggingIn"><span class="ts-spinner"></span></template>
+                                <span class="material-symbols-outlined" style="font-size:1rem">login</span>
+                                <span x-text="$store.tailscaleStore.loggingIn ? 'Generating link...' : '3. Login / Connect'"></span>
+                            </button>
+                        </template>
+                    </div>
+
+                    <template x-if="$store.tailscaleStore.authUrl">
+                        <div class="ts-auth-link" style="margin-top: 1rem;">
+                            <strong style="font-size:0.8rem; display:block; margin-bottom:0.3rem;">Action required:</strong>
+                            Please click the link below to authenticate your device. The table will update automatically once logged in.
+                            <br>
+                            <a :href="$store.tailscaleStore.authUrl" target="_blank" rel="noopener" x-text="$store.tailscaleStore.authUrl" style="display:inline-block; margin-top:0.5rem; font-weight:bold; font-size:1rem;"></a>
+                            <div style="margin-top:0.8rem; display:flex; align-items:center; gap:0.5rem;">
+                                <span class="ts-spinner"></span> <span style="font-size:0.85rem; color:var(--color-text-secondary, #8b949e);">Waiting for authentication...</span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- ═══ Device List ═══ -->
+                <div class="ts-section">
+                    <div class="ts-section-title">
+                        <span class="material-symbols-outlined">devices</span>
+                        Network Devices
+                        <template x-if="$store.tailscaleStore.devices.length > 0">
+                            <span style="font-size:0.75rem;opacity:0.6" x-text="'(' + $store.tailscaleStore.devices.length + ')'"></span>
+                        </template>
+                    </div>
+
+                    <template x-if="$store.tailscaleStore.devices.length === 0">
+                        <div class="ts-empty">
+                            <span class="material-symbols-outlined" style="font-size:2rem;display:block;margin-bottom:0.5rem;opacity:0.4">lan</span>
+                            No devices found. Connect to Tailscale first.
+                        </div>
+                    </template>
+
+                    <template x-if="$store.tailscaleStore.devices.length > 0">
+                        <div style="overflow-x:auto">
+                            <table class="ts-table">
+                                <thead>
+                                    <tr>
+                                        <th>Hostname</th>
+                                        <th>IP</th>
+                                        <th>Status</th>
+                                        <th>SSH User</th>
+                                        <th>Password</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="device in $store.tailscaleStore.devices" :key="device.ip">
+                                        <tr>
+                                            <td x-text="device.hostname" style="font-weight:500"></td>
+                                            <td><code style="font-size:0.8rem" x-text="device.ip"></code></td>
+                                            <td>
+                                                <span class="ts-status-badge"
+                                                      :class="{'ts-badge-ok': device.status === 'active', 'ts-badge-warn': device.status === 'idle', 'ts-badge-off': device.status === 'offline' || device.status === 'connected'}">
+                                                    <span class="dot" :style="'background:' + $store.tailscaleStore.statusColor(device.status)"></span>
+                                                    <span x-text="device.status"></span>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <template x-if="$store.tailscaleStore.config.hosts[device.ip]">
+                                                    <input type="text" class="ts-inline-input"
+                                                           x-model="$store.tailscaleStore.config.hosts[device.ip].username"
+                                                           @change="$store.tailscaleStore.saveConfig()"
+                                                           placeholder="root" />
+                                                </template>
+                                            </td>
+                                            <td>
+                                                <template x-if="$store.tailscaleStore.config.hosts[device.ip]">
+                                                    <input type="password" class="ts-inline-input"
+                                                           x-model="$store.tailscaleStore.config.hosts[device.ip].password"
+                                                           @change="$store.tailscaleStore.saveConfig()"
+                                                           placeholder="***" />
+                                                </template>
+                                            </td>
+                                            <td>
+                                                <button class="ts-btn" style="padding:0.25rem 0.6rem;font-size:0.8rem"
+                                                        @click="$store.tailscaleStore.sshConnect(device.ip)">
+                                                    <span class="material-symbols-outlined" style="font-size:0.9rem">terminal</span>
+                                                    SSH
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- ═══ SSH Output Section ═══ -->
+                <div class="ts-section" id="ts-quick-ssh">
+                    <div class="ts-section-title">
+                        <span class="material-symbols-outlined">terminal</span>
+                        SSH Terminal Output
+                    </div>
+                    <div class="ts-input-group">
+                        <div class="ts-input-row">
+                            <label>Command</label>
+                            <input type="text" x-model="$store.tailscaleStore.sshCommand" placeholder="(default: network and uptime info)" @keyup.enter="$store.tailscaleStore.sshConnect($store.tailscaleStore.sshHostname)" />
+                        </div>
+                    </div>
+                    <template x-if="$store.tailscaleStore.connecting">
+                        <div style="margin-top:1rem; display:flex; align-items:center; gap:0.5rem; color:var(--color-accent, #89b4fa)">
+                            <span class="ts-spinner"></span> Executing SSH command...
+                        </div>
+                    </template>
+                    <template x-if="$store.tailscaleStore.sshOutput && !$store.tailscaleStore.connecting">
+                        <div class="ts-output" x-text="$store.tailscaleStore.sshOutput"></div>
+                    </template>
+                </div>
+
+            </div>
+        </template>
+    </div>
+</body>
+</html>
