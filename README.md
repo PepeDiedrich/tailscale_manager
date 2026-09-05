@@ -2,7 +2,8 @@
 
 ![Tailscale Manager](screenshot.png)
 
-A comprehensive plugin for Agent Zero to install, configure, and manage Tailscale VPN connections directly from the UI.
+An Agent Zero plugin that installs, configures, and monitors Tailscale from a
+dashboard. It is intended for administrators of their own Tailnet.
 
 ## Features
 - 🚀 **One-click installation:** Automatically installs `tailscale` and `sshpass` if missing.
@@ -12,6 +13,10 @@ A comprehensive plugin for Agent Zero to install, configure, and manage Tailscal
 
 ## Usage
 Once installed and enabled, a new **vpn_lock** icon will appear in the sidebar quick actions. Click it to open the Tailscale dashboard, install the daemon, start it, and log in to your network.
+
+Only run the plugin in an environment you administer. Tailscale authentication
+and SSH access affect real network resources; review the host and container
+permissions before enabling it.
 
 ## Docker Requirements
 To use this plugin, the Agent Zero Docker container must be started with additional network privileges (`NET_ADMIN` capabilities and `/dev/net/tun` device) to allow Tailscale to create its network interfaces.
@@ -25,6 +30,6 @@ docker run -d \
   --cap-add=NET_ADMIN \
   --device=/dev/net/tun \
   -p 80:80 \
-  -v /home/pepe/agent-zero/agent-zero-main/usr:/a0/usr \
+  -v /path/to/agent-zero/usr:/a0/usr \
   agent0ai/agent-zero:latest
 ```
